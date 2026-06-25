@@ -1,0 +1,382 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@400;500&display=swap');
+
+:root {
+  /* Dynamic Premium Blues */
+  --bg-dark-blue: #0A192F;
+  --primary-blue: #1E3A8A;
+  --secondary-blue: #3B82F6;
+  --accent-blue: #60A5FA;
+  --light-blue: #EFF6FF;
+
+  /* Neutrals & Whites */
+  --pure-white: #ffffff;
+  --glass-white: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(255, 255, 255, 0.2);
+  --text-primary: #1E293B;
+  --text-secondary: #64748B;
+
+  /* System States */
+  --success: #10B981;
+  --danger: #EF4444;
+
+  /* Shadows for Depth */
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --shadow-glow: 0 0 15px rgba(59, 130, 246, 0.4);
+}
+
+body {
+  margin: 0;
+  font-family: 'Outfit', 'Inter', sans-serif;
+  /* Beautiful animated blue gradient */
+  background: linear-gradient(135deg, var(--bg-dark-blue), var(--primary-blue), var(--secondary-blue));
+  background-size: 200% 200%;
+  animation: gradientBG 15s ease infinite;
+  color: var(--text-primary);
+  min-height: 100vh;
+}
+
+@keyframes gradientBG {
+  0% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+/* Glassmorphic Container */
+.layout-container,
+.container {
+  max-width: 1250px;
+  margin: 30px auto;
+  background: var(--glass-white);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  min-height: 85vh;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+/* Header */
+.top-nav {
+  background: linear-gradient(90deg, #1E3A8A 0%, #3B82F6 100%);
+  color: var(--pure-white);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 35px;
+  box-shadow: var(--shadow-md);
+  z-index: 10;
+}
+
+.nav-title {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700;
+  font-size: 1.4rem;
+  letter-spacing: 1px;
+}
+
+.nav-menu-icon {
+  background-color: rgba(255, 255, 255, 0.15);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 1.3rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.nav-menu-icon:hover {
+  background-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-2px);
+}
+
+/* User Sub Header */
+.sub-header {
+  background-color: var(--light-blue);
+  color: var(--primary-blue);
+  padding: 15px 35px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  font-weight: 600;
+}
+
+.user-icon {
+  font-size: 1.2rem;
+  background: linear-gradient(135deg, var(--accent-blue), var(--secondary-blue));
+  color: white;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-shadow: var(--shadow-md);
+}
+
+.main-body {
+  display: flex;
+  flex: 1;
+}
+
+/* Premium Sidebar */
+.sidebar {
+  width: 260px;
+  background-color: rgba(255, 255, 255, 0.6);
+  border-right: 1px solid rgba(0, 0, 0, 0.05);
+  padding-top: 20px;
+}
+
+.sidebar-nav {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.sidebar-nav li a {
+  display: block;
+  padding: 16px 30px;
+  text-decoration: none;
+  color: var(--text-secondary);
+  font-size: 1.05rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  border-left: 4px solid transparent;
+}
+
+.sidebar-nav li a:hover {
+  color: var(--secondary-blue);
+  background-color: var(--light-blue);
+}
+
+.sidebar-nav li.active a {
+  background-color: var(--light-blue);
+  color: var(--primary-blue);
+  border-left: 4px solid var(--secondary-blue);
+  font-weight: 600;
+}
+
+/* Content Area */
+.content-area {
+  flex: 1;
+  padding: 40px;
+  background-color: transparent;
+}
+
+/* Generic Layout Wrapper for Login/Register Pages */
+/* Note: body:has(.card) was removed to ensure compatibility with older build tools */
+
+.card,
+.blueprint-card {
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
+  margin-bottom: 25px;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.blueprint-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.blueprint-card h3,
+.blueprint-title {
+  font-size: 1.25rem;
+  color: var(--primary-blue);
+  font-weight: 700;
+  margin-top: 0;
+  margin-bottom: 20px;
+}
+
+.blueprint-form-group {
+  padding: 0 25px 25px 25px;
+}
+
+.blueprint-label {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+
+.blueprint-input,
+.input-group input,
+.input-group select,
+.input-group textarea {
+  width: 100%;
+  padding: 12px 15px;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  box-sizing: border-box;
+  font-size: 1rem;
+  font-family: 'Inter', sans-serif;
+  background-color: #F8FAFC;
+  transition: all 0.3s ease;
+  margin-bottom: 15px;
+}
+
+.blueprint-input:focus,
+.input-group input:focus {
+  outline: none;
+  border-color: var(--secondary-blue);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+  background-color: #ffffff;
+}
+
+/* Gorgeous Buttons */
+.blueprint-btn,
+.btn-primary {
+  background: linear-gradient(135deg, var(--primary-blue), var(--secondary-blue));
+  color: white;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 1rem;
+  font-family: 'Outfit', sans-serif;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: var(--shadow-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.blueprint-btn:hover,
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-glow);
+  background: linear-gradient(135deg, var(--secondary-blue), var(--accent-blue));
+}
+
+.blueprint-btn-reject,
+.btn-danger {
+  background: linear-gradient(135deg, #DC2626, #EF4444);
+}
+
+.blueprint-btn-reject:hover,
+.btn-danger:hover {
+  background: linear-gradient(135deg, #EF4444, #F87171);
+  box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
+}
+
+.blueprint-btn-approve,
+.btn-success {
+  background: linear-gradient(135deg, #059669, #10B981);
+}
+
+.blueprint-btn-approve:hover,
+.btn-success:hover {
+  background: linear-gradient(135deg, #10B981, #34D399);
+  box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+}
+
+.blueprint-btn-sm {
+  width: auto;
+  padding: 8px 16px;
+  font-size: 0.85rem;
+  display: block;
+  margin-bottom: 8px;
+  border-radius: 6px;
+}
+
+/* Premium Blueprint Tables */
+.blueprint-table-container {
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  overflow: hidden;
+  background-color: white;
+}
+
+.blueprint-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.blueprint-table th {
+  text-align: left;
+  padding: 18px 20px;
+  background-color: #F8FAFC;
+  border-bottom: 2px solid #E2E8F0;
+  color: var(--text-primary);
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.5px;
+}
+
+.blueprint-table td {
+  padding: 18px 20px;
+  border-bottom: 1px solid #F1F5F9;
+  vertical-align: top;
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+}
+
+.blueprint-table tr:hover td {
+  background-color: var(--light-blue);
+  transition: background-color 0.2s ease;
+}
+
+/* Badges & Alerts */
+.blueprint-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.blueprint-status-approved,
+.status-approved {
+  background-color: #D1FAE5;
+  color: #065F46;
+  border: 1px solid #A7F3D0;
+}
+
+.status-pending {
+  background-color: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FDE68A;
+}
+
+.status-forwarded {
+  background-color: #DBEAFE;
+  color: #1E40AF;
+  border: 1px solid #BFDBFE;
+}
+
+.status-rejected {
+  background-color: #FEE2E2;
+  color: #991B1B;
+  border: 1px solid #FECACA;
+}
+
+.blueprint-alert-success {
+  background-color: #ECFDF5;
+  color: #064E3B;
+  border: 1px solid #A7F3D0;
+  padding: 15px 20px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
+}
