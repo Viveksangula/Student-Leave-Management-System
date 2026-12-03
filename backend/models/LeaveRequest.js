@@ -6,6 +6,26 @@ const LeaveRequestSchema = new mongoose.Schema({
         ref: 'User',
         required: true
     },
+    assignedTeacherId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
+    },
+    assignedHodId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
+    },
+    departmentId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Department',
+        default: null
+    },
+    sectionId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Section',
+        default: null
+    },
     reason: {
         type: String,
         required: true
@@ -19,8 +39,17 @@ const LeaveRequestSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        // Clean, standardized list
         enum: ['Pending', 'Forwarded', 'Approved', 'Rejected'],
+        default: 'Pending'
+    },
+    teacherStatus: {
+        type: String,
+        enum: ['Pending', 'Approved', 'Forwarded', 'Rejected'],
+        default: 'Pending'
+    },
+    hodStatus: {
+        type: String,
+        enum: ['Pending', 'Approved', 'Rejected'],
         default: 'Pending'
     },
     hodComment: {

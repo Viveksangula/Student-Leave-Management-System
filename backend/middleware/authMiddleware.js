@@ -23,16 +23,21 @@ const auth = (req, res, next) => {
 };
 
 const roleCheck = (allowedRoles) => (req, res, next) => {
-  // Check if req.user exists before checking the role
   if (!req.user || !req.user.role) {
-    console.log("🚨 ROLE CHECK FAILED: req.user is missing");
     return res.status(401).json({ message: 'User not authenticated' });
   }
 
-  console.log("Checking Role. User Role:", req.user.role);
-  console.log("Allowed Roles:", allowedRoles);
+  const userRole = (req.user.role || '').toUpperCase();
+  const normalizedAllowed = allowedRoles.map(r => {
+    let upper = r.toUpperCase();
+    if (upper === 'CLASSTEACHER') return 'TEACHER';
+    return upper;
+  });
 
-  if (!allowedRoles.includes(req.user.role)) {
+  let effectiveUserRole = userRole;
+  if (effectiveUserRole === 'CLASSTEACHER') effectiveUserRole = 'TEACHER';
+
+  if (!normalizedAllowed.includes(effectiveUserRole) && !normalizedAllowed.includes(userRole)) {
     return res.status(403).json({ message: 'Access denied: insufficient role' });
   }
   next();

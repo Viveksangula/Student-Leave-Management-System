@@ -24,9 +24,7 @@ function Login() {
       localStorage.setItem("token", res.data.token);
       localStorage.setItem("role", res.data.role);
 
-      if (res.data.role === "ClassTeacher") navigate("/teacher-dashboard");
-      else if (res.data.role === "Student") navigate("/student-dashboard");
-      else if (res.data.role === "HOD") navigate("/hod-dashboard");
+      navigate("/dashboard");
 
     } catch (error) {
       const serverMessage = error.response?.data?.message || "Login Failed";

@@ -4,27 +4,15 @@ import { Toaster } from "react-hot-toast";
 
 import Login from "./pages/Login";
 import Register from "./pages/Register";
-import StudentDashboard from "./pages/StudentDashboard";
-import TeacherDashboard from "./pages/TeacherDashboard";
-import HODDashboard from "./pages/HODDashboard";
+import Dashboard from "./pages/Dashboard";
 import Layout from "./components/Layout";
 
-// 🛡️ Helper Component for Role-Based Protection
-const ProtectedRoute = ({ children, allowedRole }) => {
+// 🛡️ Protected Route Helper
+const ProtectedRoute = ({ children }) => {
   const token = localStorage.getItem("token");
-  const role = localStorage.getItem("role");
-
-  // 1. If not logged in, kick them back to login
   if (!token) {
     return <Navigate to="/login" />;
   }
-
-  // 2. If logged in but they have the wrong role, kick them back to login
-  if (allowedRole && role !== allowedRole) {
-    return <Navigate to="/login" />;
-  }
-
-  // 3. If token and role are correct, let them see the page!
   return children;
 };
 
@@ -37,46 +25,26 @@ function App() {
           {/* Public Routes */}
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
-          <Route path="/" element={<Navigate to="/login" />} />
+          <Route path="/" element={<Navigate to="/dashboard" />} />
 
-          {/* 🛡️ PROTECTED ROUTES 🛡️ */}
-
-          {/* Student Dashboard */}
+          {/* 🛡️ Dynamic Protected Dashboard */}
           <Route
-            path="/student-dashboard"
+            path="/dashboard"
             element={
-              <ProtectedRoute allowedRole="Student">
-                <Layout role="Student">
-                  <StudentDashboard />
+              <ProtectedRoute>
+                <Layout>
+                  <Dashboard />
                 </Layout>
               </ProtectedRoute>
             }
           />
 
-          {/* Teacher Dashboard */}
-          <Route
-            path="/teacher-dashboard"
-            element={
-              <ProtectedRoute allowedRole="ClassTeacher">
-                <Layout role="ClassTeacher">
-                  <TeacherDashboard />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
-
-          {/* HOD Dashboard */}
-          <Route
-            path="/hod-dashboard"
-            element={
-              <ProtectedRoute allowedRole="HOD">
-                <Layout role="HOD">
-                  <HODDashboard />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
-
+          {/* Legacy route fallbacks -> redirect to main /dashboard */}
+          <Route path="/student-dashboard" element={<Navigate to="/dashboard" />} />
+          <Route path="/teacher-dashboard" element={<Navigate to="/dashboard" />} />
+          <Route path="/hod-dashboard" element={<Navigate to="/dashboard" />} />
+          <Route path="/admin-dashboard" element={<Navigate to="/dashboard" />} />
+          <Route path="*" element={<Navigate to="/dashboard" />} />
         </Routes>
       </div>
     </Router>

@@ -1,116 +1,225 @@
-console.log("🚨🚨🚨 HELLO! THE NEW LEAVE.JS FILE IS SUCCESSFULLY LOADING! 🚨🚨🚨");
-// ... the rest of your code
-
 const express = require('express');
 const router = express.Router();
 
 const LeaveRequest = require('../models/LeaveRequest');
-const { auth, roleCheck } = require('../middleware/authMiddleware'); // updated import
+const User = require('../models/User');
+const Department = require('../models/Department');
+const { auth, roleCheck } = require('../middleware/authMiddleware');
 const upload = require('../middleware/upload');
 
-// ======================
-// APPLY LEAVE - Only Students
-// ======================
-router.post('/apply', auth, roleCheck(['Student']), upload.single('proofFile'), async (req, res) => {
-    try {
-        const { reason, leaveDate } = req.body;
+const Section = require('../models/Section');
 
+const getHodDepartmentCode = async (hodUserId) => {
+    const dept = await Department.findOne({ hod: hodUserId });
+    if (dept) return dept.code;
+    const user = await User.findById(hodUserId);
+    return user ? user.department : null;
+};
+
+// ==========================================
+// APPLY LEAVE - Steps 1 through 6
+// ==========================================
+const handleApplyLeave = async (req, res) => {
+    try {
+        // Step 1: Identify student from JWT identity
+        const student = await User.findById(req.user.id).select('-password');
+        if (!student) {
+            return res.status(404).json({ message: "Student record not found in database" });
+        }
+
+        const { reason, leaveDate } = req.body;
+        if (!reason || !leaveDate) {
+            return res.status(400).json({ message: "Reason and leaveDate are required" });
+        }
+
+        // Step 2: Retrieve student's academic details from DB
+        const deptCode = student.department ? student.department.toUpperCase() : null;
+        const sectionName = student.section;
+        const studentYear = student.year ? Number(student.year) : null;
+
+        // Step 3: Find corresponding Department & Section documents
+        let deptDoc = null;
+        if (deptCode) {
+            deptDoc = await Department.findOne({ code: deptCode });
+        }
+
+        let sectionDoc = null;
+        if (deptDoc && sectionName) {
+            sectionDoc = await Section.findOne({
+                name: sectionName,
+                department: deptDoc._id
+            });
+        }
+        if (!sectionDoc && sectionName) {
+            sectionDoc = await Section.findOne({ name: sectionName });
+        }
+
+        // Step 4: Retrieve class teacher assigned to that section
+        let assignedTeacherId = sectionDoc ? sectionDoc.classTeacher : null;
+        if (!assignedTeacherId && deptCode && sectionName) {
+            const fallbackTeacher = await User.findOne({
+                role: { $in: ['TEACHER', 'ClassTeacher'] },
+                department: deptCode,
+                section: sectionName
+            });
+            if (fallbackTeacher) assignedTeacherId = fallbackTeacher._id;
+        }
+
+        // Step 5: Retrieve HOD assigned to that student's department
+        let assignedHodId = deptDoc ? deptDoc.hod : null;
+        if (!assignedHodId && deptCode) {
+            const fallbackHod = await User.findOne({
+                role: 'HOD',
+                department: deptCode
+            });
+            if (fallbackHod) assignedHodId = fallbackHod._id;
+        }
+
+        // Step 6: Create the leave request with resolved references
         const newLeave = new LeaveRequest({
-            studentId: req.user.id,
+            studentId: student._id,
+            assignedTeacherId,
+            assignedHodId,
+            departmentId: deptDoc ? deptDoc._id : null,
+            sectionId: sectionDoc ? sectionDoc._id : null,
             reason,
             leaveDate,
-            proofFile: req.file ? req.file.path : null
+            proofFile: req.file ? req.file.path.replace(/\\/g, '/') : null
         });
 
         await newLeave.save();
 
-        res.json({
+        res.status(201).json({
             message: "Leave request submitted successfully",
-            leave: newLeave
+            leave: newLeave,
+            resolvedChain: {
+                student: student.name,
+                department: deptCode,
+                year: studentYear,
+                section: sectionName,
+                assignedTeacherId,
+                assignedHodId
+            }
         });
 
     } catch (err) {
-        console.error("🚨 LEAVE APPLY ERROR:", err); // <--- THIS IS THE MAGIC LINE
-        res.status(500).send('Server Error');
+        console.error("🚨 LEAVE APPLY ERROR:", err);
+        res.status(500).json({ message: 'Server Error', error: err.message });
     }
-});
+};
+
+router.post('/apply', auth, roleCheck(['STUDENT', 'Student']), upload.single('proofFile'), handleApplyLeave);
+router.post('/', auth, roleCheck(['STUDENT', 'Student']), upload.single('proofFile'), handleApplyLeave);
 
 // ======================
-// GET MY LEAVE REQUESTS - Only Students
+// GET MY LEAVE REQUESTS - Only Students (leave.student === authenticatedUser.id)
 // ======================
-router.get('/myrequests', auth, roleCheck(['Student']), async (req, res) => {
+const handleGetMyLeaves = async (req, res) => {
     try {
         const leaves = await LeaveRequest.find({
             studentId: req.user.id
         }).sort({ createdAt: -1 });
 
-        res.json(leaves);
+        // Format to ensure leave.student === authenticatedUser.id and all 6 required fields are exposed
+        const formattedLeaves = leaves.map(leave => ({
+            _id: leave._id,
+            student: leave.studentId.toString(),
+            studentId: leave.studentId,
+            leaveDate: leave.leaveDate,
+            reason: leave.reason,
+            proofFile: leave.proofFile,
+            teacherStatus: leave.teacherStatus || (leave.status === 'Forwarded' || leave.status === 'Approved' ? 'Approved' : (leave.status === 'Rejected' && !leave.hodComment ? 'Rejected' : 'Pending')),
+            hodStatus: leave.hodStatus || (['Approved', 'Rejected'].includes(leave.status) ? leave.status : 'Pending'),
+            status: leave.status,
+            hodComment: leave.hodComment || '',
+            createdAt: leave.createdAt
+        }));
+
+        res.json(formattedLeaves);
 
     } catch (error) {
-        console.log(error);
-        res.status(500).send("Server Error");
+        console.error("🚨 GET MY LEAVES ERROR:", error);
+        res.status(500).json({ message: "Server Error", error: error.message });
+    }
+};
+
+router.get('/my-leaves', auth, roleCheck(['STUDENT', 'Student']), handleGetMyLeaves);
+router.get('/myrequests', auth, roleCheck(['STUDENT', 'Student']), handleGetMyLeaves);
+
+// ==========================================
+// GET FORWARDED LEAVE REQUESTS - Only HOD (Matching HOD's Department)
+// ==========================================
+router.get('/hod-pending', auth, roleCheck(['HOD']), async (req, res) => {
+    try {
+        const deptCode = await getHodDepartmentCode(req.user.id);
+        if (!deptCode) {
+            return res.json([]);
+        }
+
+        const deptDoc = await Department.findOne({ code: deptCode });
+        const studentQuery = {
+            role: { $in: ['STUDENT', 'Student'] },
+            department: deptCode
+        };
+        const students = await User.find(studentQuery).select('_id');
+        const studentIds = students.map(s => s._id);
+
+        const conditions = [{ assignedHodId: req.user.id }];
+        if (studentIds.length > 0) {
+            conditions.push({ studentId: { $in: studentIds } });
+        }
+        if (deptDoc) {
+            conditions.push({ departmentId: deptDoc._id });
+        }
+
+        const leaves = await LeaveRequest.find({
+            $or: conditions,
+            status: 'Forwarded'
+        })
+        .populate('studentId', '-password')
+        .sort({ createdAt: -1 });
+
+        res.json(leaves);
+    } catch (error) {
+        console.error("🚨 HOD PENDING ERROR:", error);
+        res.status(500).json({ message: "Server Error", error: error.message });
     }
 });
 
 // ==========================================
-// GET ALL LEAVE REQUESTS - Only HOD
+// UPDATE LEAVE STATUS BY HOD
 // ==========================================
-router.get('/allrequests', [auth, roleCheck(['HOD'])], async (req, res) => {
+router.patch('/status/:id', auth, roleCheck(['HOD']), async (req, res) => {
     try {
-        const leaves = await LeaveRequest.find()
-            .populate('studentId', 'name email rollNumber')
-            .sort({ createdAt: -1 });
-
-        res.json(leaves);
-    } catch (error) {
-        console.error(error);
-        res.status(500).send("Server Error");
-    }
-});
-
-// ==========================================
-// GET FORWARDED LEAVE REQUESTS - Only HOD
-// ==========================================
-router.get('/hod-pending', [auth, roleCheck(['HOD'])], async (req, res) => {
-    try {
-        const leaves = await LeaveRequest.find({ status: 'Forwarded' })
-            .populate('studentId', 'name email rollNumber')
-            .sort({ createdAt: -1 });
-
-        res.json(leaves);
-    } catch (error) {
-        console.error(error);
-        res.status(500).send("Server Error");
-    }
-});
-
-// routes/leave.js
-// routes/leave.js
-router.patch('/status/:id', [auth, roleCheck(['HOD'])], async (req, res) => {
-    try {
-        // 1. Destructure status AND hodComment from the body
         const { status, hodComment } = req.body;
 
-        // 2. Validate that status was actually sent
         if (!status) {
             return res.status(400).json({ message: "Status is required" });
         }
 
-        // 3. Update the database
-        const leave = await LeaveRequest.findByIdAndUpdate(
-            req.params.id,
-            {
-                $set: {
-                    status: status,
-                    hodComment: hodComment || "No comment" // Prevents undefined crash
-                }
-            },
-            { new: true, runValidators: true }
-        ).populate('studentId', 'name email');
-
+        const leave = await LeaveRequest.findById(req.params.id).populate('studentId', '-password');
         if (!leave) {
             return res.status(404).json({ message: "Leave request not found" });
         }
+
+        // Strict authorization check: HOD can only manage leaves in their department
+        const deptCode = await getHodDepartmentCode(req.user.id);
+        const deptDoc = deptCode ? await Department.findOne({ code: deptCode }) : null;
+
+        const isAssignedHod = leave.assignedHodId && leave.assignedHodId.toString() === req.user.id.toString();
+        const isSameDeptStudent = leave.studentId && deptCode && leave.studentId.department === deptCode;
+        const isSameDeptDoc = leave.departmentId && deptDoc && leave.departmentId.toString() === deptDoc._id.toString();
+
+        if (!isAssignedHod && !isSameDeptStudent && !isSameDeptDoc) {
+            return res.status(403).json({
+                message: "Access denied: You are only authorized to review leave requests belonging to your department."
+            });
+        }
+
+        leave.status = status;
+        leave.hodStatus = status;
+        leave.hodComment = hodComment || "No comment";
+        await leave.save();
 
         res.json({ message: `Leave ${status} successfully`, leave });
 
@@ -121,58 +230,85 @@ router.patch('/status/:id', [auth, roleCheck(['HOD'])], async (req, res) => {
 });
 
 // ==========================================
-// COUNSELOR ROUTES
+// GET SINGLE LEAVE BY ID (Strict Relationship & Ownership Check)
 // ==========================================
-// View pending leaves for Counselor
-// GET pending leaves for Counselor
-// GET pending leaves for Counselor
-// ==========================================
-// COUNSELOR ROUTES (View Only)
-// ==========================================
-// GET leaves that are already approved by the HOD
-router.get('/approved', auth, roleCheck(['Counselor']), async (req, res) => {
+router.get('/:id', auth, async (req, res) => {
     try {
-        // Counselor only sees leaves that the HOD has marked as 'Approved'
-        const leaves = await LeaveRequest.find({ status: 'Approved' })
-            .populate('studentId', 'name email rollNumber')
-            .sort({ createdAt: -1 }); // Shows newest approvals first
+        const leave = await LeaveRequest.findById(req.params.id).populate('studentId', '-password');
+        if (!leave) {
+            return res.status(404).json({ message: "Leave request not found" });
+        }
 
-        res.json(leaves);
-    } catch (err) {
-        console.error(err);
-        res.status(500).send('Server Error');
-    }
-});
+        const userRole = (req.user.role || '').toUpperCase();
+        const userId = req.user.id.toString();
 
-// ==========================================
-// CLASS TEACHER ROUTES
-// ==========================================
-// View HOD/Counselor approved leaves
-router.get('/approved-leaves', [auth, roleCheck(['ClassTeacher'])], async (req, res) => {
-    try {
-        // This looks for ANY of these exact status matches
-        const leaves = await LeaveRequest.find({
-            status: { $in: ['HOD Approved', 'Approved', 'hod Approved', 'approved'] }
-        }).populate('studentId', 'name email rollNumber');
+        // 1. Admin has access
+        if (userRole === 'ADMIN') {
+            return res.json(leave);
+        }
 
-        res.json(leaves);
+        // 2. Student: can ONLY access their own leave
+        if (userRole === 'STUDENT') {
+            const studentOwnerId = leave.studentId._id ? leave.studentId._id.toString() : leave.studentId.toString();
+            if (studentOwnerId !== userId) {
+                return res.status(403).json({
+                    message: "Access denied: You can only view your own leave requests."
+                });
+            }
+            return res.json(leave);
+        }
+
+        // 3. Teacher: can ONLY access leave for their assigned section(s)
+        if (['TEACHER', 'CLASSTEACHER', 'COUNSELOR'].includes(userRole)) {
+            const isAssigned = leave.assignedTeacherId && leave.assignedTeacherId.toString() === userId;
+            let isSectionTeacher = false;
+
+            if (leave.sectionId) {
+                const sec = await Section.findById(leave.sectionId);
+                if (sec && sec.classTeacher && sec.classTeacher.toString() === userId) {
+                    isSectionTeacher = true;
+                }
+            }
+            if (!isSectionTeacher && leave.studentId && leave.studentId.section) {
+                const teacherUser = await User.findById(userId);
+                if (teacherUser && (
+                    (teacherUser.assignedSections || []).includes(leave.studentId.section) ||
+                    teacherUser.section === leave.studentId.section
+                )) {
+                    isSectionTeacher = true;
+                }
+            }
+
+            if (!isAssigned && !isSectionTeacher) {
+                return res.status(403).json({
+                    message: "Access denied: You are not authorized to view leave requests outside your assigned section."
+                });
+            }
+            return res.json(leave);
+        }
+
+        // 4. HOD: can ONLY access leave for their department
+        if (userRole === 'HOD') {
+            const deptCode = await getHodDepartmentCode(userId);
+            const deptDoc = deptCode ? await Department.findOne({ code: deptCode }) : null;
+
+            const isAssignedHod = leave.assignedHodId && leave.assignedHodId.toString() === userId;
+            const isSameDeptStudent = leave.studentId && deptCode && leave.studentId.department === deptCode;
+            const isSameDeptDoc = leave.departmentId && deptDoc && leave.departmentId.toString() === deptDoc._id.toString();
+
+            if (!isAssignedHod && !isSameDeptStudent && !isSameDeptDoc) {
+                return res.status(403).json({
+                    message: "Access denied: You can only view leave requests belonging to your department."
+                });
+            }
+            return res.json(leave);
+        }
+
+        return res.status(403).json({ message: "Access denied: Unauthorized role" });
+
     } catch (err) {
-        console.error(err);
-        res.status(500).send('Server Error');
-    }
-});
-// Mark attendance for approved leave
-router.post('/attendance/:id', [auth, roleCheck(['ClassTeacher'])], async (req, res) => {
-    try {
-        const leave = await LeaveRequest.findByIdAndUpdate(
-            req.params.id,
-            { attendanceMarked: true },
-            { new: true }
-        );
-        res.json({ message: "Attendance marked for leave", leave });
-    } catch (err) {
-        console.error(err);
-        res.status(500).send('Server Error');
+        console.error("🚨 GET LEAVE BY ID ERROR:", err);
+        res.status(500).json({ message: "Server Error", error: err.message });
     }
 });
 

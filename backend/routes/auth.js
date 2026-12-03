@@ -3,7 +3,6 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
-// Import your middleware functions using destructuring
 const { auth, roleCheck } = require('../middleware/authMiddleware');
 
 // ==========================================
@@ -11,24 +10,53 @@ const { auth, roleCheck } = require('../middleware/authMiddleware');
 // ==========================================
 router.post('/register', async (req, res) => {
   try {
-    const { name, email, password, role, department, year, rollNumber } = req.body;
+    const { name, email, password, role, department, year, section, assignedSections, rollNumber, employeeId } = req.body;
 
-    let user = await User.findOne({ email });
+    let user = await User.findOne({ email: email.toLowerCase().trim() });
     if (user) {
       return res.status(400).json({ message: "User already exists" });
     }
 
-    user = new User({ name, email, password, role, department, year, rollNumber });
+    // Normalize role string
+    let normalizedRole = role || 'STUDENT';
+    if (normalizedRole === 'Student') normalizedRole = 'STUDENT';
+    if (normalizedRole === 'ClassTeacher') normalizedRole = 'TEACHER';
+
+    // Parse assignedSections if passed as comma-separated string
+    let parsedAssignedSections = [];
+    if (Array.isArray(assignedSections)) {
+      parsedAssignedSections = assignedSections;
+    } else if (typeof assignedSections === 'string' && assignedSections.trim()) {
+      parsedAssignedSections = assignedSections.split(',').map(s => s.trim());
+    } else if (section) {
+      parsedAssignedSections = [section];
+    }
+
+    user = new User({
+      name,
+      email: email.toLowerCase().trim(),
+      password,
+      role: normalizedRole,
+      department,
+      year,
+      section,
+      assignedSections: parsedAssignedSections,
+      rollNumber,
+      employeeId
+    });
 
     const salt = await bcrypt.genSalt(10);
     user.password = await bcrypt.hash(password, salt);
 
     await user.save();
-    res.status(201).json({ message: "User registered successfully!" });
+
+    // Strip password before returning
+    const userObj = user.toObject();
+    delete userObj.password;
+
+    res.status(201).json({ message: "User registered successfully!", user: userObj });
   } catch (err) {
-    // 👇 ADD THIS EXACT LINE RIGHT HERE 👇
     console.error("🚨 REGISTRATION ERROR:", err); 
-    
     res.status(500).json({ message: "Server Error" });
   }
 });
@@ -39,33 +67,31 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
-    console.log("--- Login Attempt ---");
-    console.log("Email from React:", email);
-    console.log("Password from React:", password);
 
-    const user = await User.findOne({ email: email.trim() });
+    const user = await User.findOne({ email: email.toLowerCase().trim() });
 
     if (!user) {
-      console.log("❌ Result: User not found in Database");
       return res.status(400).json({ message: "Invalid credentials" });
     }
 
-    console.log("✅ User found in DB:", user.email);
-    console.log("Hashed Password in DB:", user.password);
+    if (user.isActive === false) {
+      return res.status(403).json({ message: "Account is disabled. Please contact system administrator." });
+    }
 
     const isMatch = await bcrypt.compare(password, user.password);
-    console.log("Bcrypt Match Result:", isMatch);
 
     if (!isMatch) {
-      console.log("❌ Result: Password Mismatch");
       return res.status(400).json({ message: "Invalid credentials" });
     }
 
     const payload = { user: { id: user.id, role: user.role } };
-    const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "1d" });
+    const token = jwt.sign(payload, process.env.JWT_SECRET || 'secretKey', { expiresIn: "1d" });
 
-    console.log("🚀 Login Successful!");
-    res.json({ token, role: user.role });
+    // Return token and user metadata WITHOUT password
+    const userObj = user.toObject();
+    delete userObj.password;
+
+    res.json({ token, role: user.role, user: userObj });
 
   } catch (error) {
     console.error("Login Error:", error);
@@ -79,6 +105,9 @@ router.post('/login', async (req, res) => {
 router.get('/user', auth, async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select('-password');
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
     res.json(user);
   } catch (err) {
     res.status(500).send('Server Error');
@@ -86,10 +115,15 @@ router.get('/user', auth, async (req, res) => {
 });
 
 // ==========================================
-// HOD ONLY ROUTE (Example of Role-Based)
+// GET ALL USERS (Admin / Debug)
 // ==========================================
-router.get('/hod-only', [auth, roleCheck(['HOD'])], (req, res) => {
-  res.json({ message: "Welcome, HOD! This is a restricted area." });
+router.get('/users', auth, async (req, res) => {
+  try {
+    const users = await User.find().select('-password').sort({ createdAt: -1 });
+    res.json(users);
+  } catch (err) {
+    res.status(500).send('Server Error');
+  }
 });
 
 module.exports = router;
